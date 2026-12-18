@@ -11,12 +11,16 @@ import ResetPassword from "./Auth/ResetPassword";
 import ErrorPage from "./Components/ErrorPage";
 import Products from "./Components/Products";
 import ProductDetails from "./Components/ProductDetails";
+import Categories from "./Components/Categories";
+import SubCategories from "./Components/SubCategories";
+import Brands from "./Components/Brands";
+import BrandDetails from "./Components/BrandDetails";
 import Cart from "./Components/Cart";
+import Checkout from "./Components/Checkout";
+import Orders from "./Components/Orders";
 import Wishlist from "./Components/Wishlist";
-import Addresses from "./Components/Addresses";
 
 import { AuthContext } from "./Context/login";
-import WishlistContextProvider from "./Context/wishlist";
 
 function ProtectAuth({ children }) {
   const { token } = useContext(AuthContext);
@@ -48,14 +52,19 @@ const router = createBrowserRouter([
       { path: "products", element: <Products /> },
       { path: "products/:id", element: <ProductDetails /> },
 
+      { path: "categories", element: <Categories /> },
+      { path: "categories/:id", element: <SubCategories /> },
+
+      { path: "brands", element: <Brands /> },
+      { path: "brands/:id", element: <BrandDetails /> },
+
       {
         element: <ProtectMain />,
         children: [
-          { path: "home", element: <h1 className="text-2xl font-bold">Home</h1> },
           { path: "cart", element: <Cart /> },
+          { path: "checkout", element: <Checkout /> },
           { path: "wishlist", element: <Wishlist /> },
-          { path: "addresses", element: <Addresses /> },
-          { path: "orders", element: <h1>My orders</h1> },
+          { path: "orders", element: <Orders /> },
         ],
       },
 

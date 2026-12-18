@@ -9,7 +9,6 @@ import { WishlistContext } from "../Context/wishlist";
 const WISHLIST_URL = "https://ecommerce.routemisr.com/api/v1/wishlist";
 
 const links = [
-  { to: "/home", label: "Home" },
   { to: "/products", label: "Products" },
   { to: "/categories", label: "Categories" },
   { to: "/brands", label: "Brands" },
@@ -18,7 +17,6 @@ const links = [
 const privateLinks = [
   { to: "/wishlist", label: "Wishlist" },
   { to: "/cart", label: "Cart" },
-  { to: "/addresses", label: "Addresses" },
   { to: "/orders", label: "My orders" },
 ];
 

@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button, Spinner } from "@heroui/react";
 import AddToCartButton from "./AddToCartButton";
 import HeartIcon from "./HeartIcon";
@@ -9,9 +9,62 @@ import { AuthContext } from "../Context/login";
 import { WishlistContext } from "../Context/wishlist";
 
 const WISHLIST_URL = "https://ecommerce.routemisr.com/api/v1/wishlist";
+const PRODUCTS_URL = "https://ecommerce.routemisr.com/api/v1/products";
+const LIMIT = 12;
 
-function getProducts() {
-  return axios.get("https://ecommerce.routemisr.com/api/v1/products");
+function getProducts(page) {
+  return axios.get(PRODUCTS_URL, { params: { page, limit: LIMIT } });
+}
+
+// Pagination
+function Pagination({ page, pages, onChange }) {
+  const numbers = Array.from({ length: pages }, (_, i) => i + 1);
+
+  return (
+    <nav
+      aria-label="Pagination"
+      className="mt-8 flex flex-wrap items-center justify-center gap-2"
+    >
+      <Button
+        size="sm"
+        variant="outline"
+        isDisabled={page === 1}
+        onPress={() => onChange(page - 1)}
+        className="border-[#0F2D28]/20 text-[#0F2D28]"
+      >
+        Prev
+      </Button>
+
+      {numbers.map((number) => (
+        <Button
+          key={number}
+          isIconOnly
+          size="sm"
+          variant={number === page ? "primary" : "outline"}
+          aria-label={`Page ${number}`}
+          aria-current={number === page ? "page" : undefined}
+          onPress={() => onChange(number)}
+          className={
+            number === page
+              ? "bg-[#0F2D28] text-white"
+              : "border-[#0F2D28]/20 text-[#0F2D28]"
+          }
+        >
+          {number}
+        </Button>
+      ))}
+
+      <Button
+        size="sm"
+        variant="outline"
+        isDisabled={page === pages}
+        onPress={() => onChange(page + 1)}
+        className="border-[#0F2D28]/20 text-[#0F2D28]"
+      >
+        Next
+      </Button>
+    </nav>
+  );
 }
 
 export default function Products() {
@@ -19,10 +72,12 @@ export default function Products() {
   const { setWishlistCount } = useContext(WishlistContext);
   const [wishlistId, setWishlistId] = useState(null);
   const [wishlistIds, setWishlistIds] = useState([]); // المنتجات اللي في الويشليست
+  const [page, setPage] = useState(1);
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["products"],
-    queryFn: getProducts,
+  const { data, isLoading, isError, isPlaceholderData } = useQuery({
+    queryKey: ["products", page],
+    queryFn: () => getProducts(page),
+    placeholderData: keepPreviousData, // الصفحة القديمة تفضل ظاهرة لحد ما الجديدة تيجي
   });
 
   // Get Wishlist ids (عشان القلوب تفضل حمرا بعد الـ refresh)
@@ -36,6 +91,12 @@ export default function Products() {
   useEffect(() => {
     if (token) getWishlist();
   }, [token]);
+
+  // Change Page
+  function changePage(newPage) {
+    setPage(newPage);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   // Add To Wishlist
   function addToWishlist(productId) {
@@ -64,12 +125,17 @@ export default function Products() {
   }
 
   const products = data.data.data;
+  const totalPages = data.data.metadata?.numberOfPages || 1;
 
   return (
     <div>
       <h1 className="text-xl font-bold text-[#16231F] sm:text-2xl">Products</h1>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+      <div
+        className={`mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 ${
+          isPlaceholderData ? "opacity-60" : ""
+        }`}
+      >
         {products.map((product) => {
           const isInWishlist = wishlistIds.includes(product._id);
 
@@ -127,6 +193,10 @@ export default function Products() {
           );
         })}
       </div>
+
+      {totalPages > 1 && (
+        <Pagination page={page} pages={totalPages} onChange={changePage} />
+      )}
     </div>
   );
 }

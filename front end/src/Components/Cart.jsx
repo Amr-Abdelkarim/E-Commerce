@@ -230,6 +230,14 @@ export default function Cart() {
             <span>Total</span>
             <span>{cart.data.totalCartPrice} EGP</span>
           </div>
+
+          {/* Checkout */}
+          <Link
+            to="/checkout"
+            className="mt-4 block rounded-xl bg-[#0F2D28] px-5 py-3 text-center font-semibold text-white"
+          >
+            Checkout
+          </Link>
         </div>
       </div>
     </div>
