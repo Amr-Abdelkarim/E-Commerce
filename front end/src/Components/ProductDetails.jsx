@@ -1,19 +1,56 @@
-import { useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Spinner } from "@heroui/react";
+import { Button, Spinner } from "@heroui/react";
 import AddToCartButton from "./AddToCartButton";
+import HeartIcon from "./HeartIcon";
+import { AuthContext } from "../Context/login";
+import { WishlistContext } from "../Context/wishlist";
+
+const WISHLIST_URL = "https://ecommerce.routemisr.com/api/v1/wishlist";
 
 export default function ProductDetails() {
   const { id } = useParams();
+  const { token } = useContext(AuthContext);
+  const { setWishlistCount } = useContext(WishlistContext);
   const [activeImage, setActiveImage] = useState(null);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
+  const [isInWishlist, setIsInWishlist] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["product", id],
     queryFn: () =>
       axios.get(`https://ecommerce.routemisr.com/api/v1/products/${id}`),
   });
+
+  // Check Wishlist (عشان القلب يفضل أحمر بعد الـ refresh)
+  function checkWishlist() {
+    axios
+      .get(WISHLIST_URL, { headers: { token } })
+      .then((res) =>
+        setIsInWishlist(res.data.data.some((item) => item._id === id))
+      )
+      .catch((err) => console.log(err));
+  }
+
+  useEffect(() => {
+    if (token) checkWishlist();
+  }, [token, id]);
+
+  // Add To Wishlist
+  function addToWishlist(productId) {
+    setWishlistLoading(true);
+
+    axios
+      .post(WISHLIST_URL, { productId }, { headers: { token } })
+      .then((res) => {
+        setWishlistCount(res.data.data.length);
+        setIsInWishlist(true);
+      })
+      .catch((err) => console.log(err))
+      .finally(() => setWishlistLoading(false));
+  }
 
   if (isLoading) {
     return (
@@ -75,7 +112,26 @@ export default function ProductDetails() {
           </span>
         </div>
 
-        <AddToCartButton productId={product._id} className="mt-6 w-full sm:w-auto" />
+        <div className="mt-6 flex items-center gap-3">
+          <AddToCartButton productId={product._id} className="w-full sm:w-auto" />
+
+          <Button
+            isIconOnly
+            variant="ghost"
+            aria-label="Add to wishlist"
+            isDisabled={wishlistLoading}
+            onPress={() => addToWishlist(product._id)}
+            className={`border border-[#0F2D28]/20 ${
+              isInWishlist ? "text-red-500" : "text-[#0F2D28]"
+            }`}
+          >
+            {wishlistLoading ? (
+              <Spinner size="sm" color="current" />
+            ) : (
+              <HeartIcon filled={isInWishlist} size={20} />
+            )}
+          </Button>
+        </div>
       </div>
     </div>
   );

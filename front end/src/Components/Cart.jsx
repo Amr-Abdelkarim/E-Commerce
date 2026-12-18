@@ -1,51 +1,116 @@
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
-import { useQuery } from "@tanstack/react-query";
-import { Spinner } from "@heroui/react";
+import { Button, Spinner } from "@heroui/react";
 import { AuthContext } from "../Context/login";
 
-function getCart(token) {
-  return axios
-    .get("https://ecommerce.routemisr.com/api/v2/cart", { headers: { token } })
-    .catch((error) => {
-      // لو اليوزر ملوش كارت لسه، الـ API ممكن يرجع 404
-      if (error.response?.status === 404) return null;
-      return { failed: true };
-    });
+const CART_URL = "https://ecommerce.routemisr.com/api/v2/cart";
+
+// أيقونة السلة (برا الكومبوننت)
+function TrashIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <path d="M3 6h18" />
+      <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+    </svg>
+  );
 }
 
 export default function Cart() {
   const { token } = useContext(AuthContext);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["cart", token],
-    queryFn: () => getCart(token),
-    enabled: !!token,
-  });
+  const [cart, setCart] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
-  if (isLoading) {
+  // Get Cart
+  function getCart() {
+    axios
+      .get(CART_URL, { headers: { token } })
+      .then((res) => setCart(res.data))
+      .catch((err) => {
+        if (err.response?.status === 404) {
+          setCart(null);
+        } else {
+          setError(true);
+        }
+      })
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    getCart();
+  }, [token]);
+
+  // Update Count
+  function updateCount(productId, count) {
+    axios
+      .put(`${CART_URL}/${productId}`, { count }, { headers: { token } })
+      .then((res) => setCart(res.data))
+      .catch((err) => console.log(err));
+  }
+
+  // Remove Item
+  function removeItem(productId) {
+    axios
+      .delete(`${CART_URL}/${productId}`, { headers: { token } })
+      .then((res) => setCart(res.data))
+      .catch((err) => console.log(err));
+  }
+
+  // Clear Cart
+  function clearCart() {
+    setClearing(true);
+
+    axios
+      .delete(CART_URL, { headers: { token } })
+      .then(() => setCart(null)) // الكارت اتمسح، فبتظهر رسالة "Your cart is empty"
+      .catch((err) => console.log(err))
+      .finally(() => setClearing(false));
+  }
+
+  if (loading) {
     return (
-      <div className="flex justify-center py-20 text-[#0F2D28]">
-        <Spinner size="lg" color="current" />
+      <div className="flex justify-center py-20">
+        <Spinner size="lg" />
       </div>
     );
   }
 
-  if (data?.failed) {
-    return <p className="py-20 text-center text-red-600">Couldn’t load your cart.</p>;
+  if (error) {
+    return (
+      <p className="py-20 text-center text-red-600">
+        Couldn’t load your cart.
+      </p>
+    );
   }
 
-  const cart = data?.data?.data;
-  const products = cart?.products ?? [];
+  const products = cart?.data?.products ?? [];
 
   if (products.length === 0) {
     return (
-      <div className="px-4 py-16 text-center sm:py-20">
-        <h1 className="text-xl font-bold text-[#16231F] sm:text-2xl">Your cart is empty</h1>
+      <div className="px-4 py-16 text-center">
+        <h1 className="text-2xl font-bold">Your cart is empty</h1>
+
         <Link
           to="/products"
-          className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#0F2D28] px-5 text-sm font-semibold text-white"
+          className="mt-4 inline-flex rounded-xl bg-[#0F2D28] px-5 py-3 text-white"
         >
           Browse products
         </Link>
@@ -55,58 +120,115 @@ export default function Cart() {
 
   return (
     <div className="min-w-0">
-      <h1 className="text-xl font-bold text-[#16231F] sm:text-2xl">
-        Cart ({data.data.numOfCartItems})
-      </h1>
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold sm:text-2xl">
+          Cart ({cart.numOfCartItems})
+        </h1>
 
-      <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-3">
+        <Button
+          size="sm"
+          color="danger"
+          variant="flat"
+          isLoading={clearing}
+          isDisabled={clearing}
+          onPress={clearCart}
+        >
+          {!clearing && <TrashIcon />}
+          Clear Cart
+        </Button>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+
+        {/* Products */}
+        <div className="flex min-w-0 flex-col gap-4">
           {products.map((item) => (
             <div
               key={item._id}
-              className="flex min-w-0 gap-3 rounded-2xl bg-white p-3 ring-1 ring-[#0F2D28]/10 sm:gap-4 sm:p-4"
+              className="flex gap-3 rounded-2xl bg-white p-3 shadow-sm sm:gap-4 sm:p-4"
             >
               <img
                 src={item.product.imageCover}
                 alt={item.product.title}
-                loading="lazy"
-                className="h-20 w-20 min-w-20 rounded-xl object-cover sm:h-28 sm:w-28 sm:min-w-28"
+                className="h-20 w-20 min-w-20 rounded-xl object-cover sm:h-24 sm:w-24 sm:min-w-24"
               />
 
               <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
                 <div className="min-w-0">
                   <Link
                     to={`/products/${item.product._id}`}
-                    className="block truncate text-sm font-semibold text-[#16231F] sm:text-base"
+                    className="block truncate font-semibold"
                   >
                     {item.product.title}
                   </Link>
-                  <p className="truncate text-xs text-[#5B6B66]">
+
+                  <p className="truncate text-sm text-gray-500">
                     {item.product.category?.name}
-                    {item.product.brand?.name && ` | ${item.product.brand.name}`}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
-                  <span className="text-[#5B6B66]">Qty: {item.count}</span>
-                  <span className="whitespace-nowrap font-bold text-[#0F2D28]">
-                    {item.price * item.count} EGP
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Quantity */}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant="bordered"
+                      isDisabled={item.count <= 1}
+                      onPress={() =>
+                        updateCount(item.product._id, item.count - 1)
+                      }
+                    >
+                      -
+                    </Button>
+
+                    <span>{item.count}</span>
+
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant="bordered"
+                      onPress={() =>
+                        updateCount(item.product._id, item.count + 1)
+                      }
+                    >
+                      +
+                    </Button>
+                  </div>
+
+                  {/* Remove */}
+                  <Button
+                    size="sm"
+                    color="danger"
+                    variant="light"
+                    onPress={() => removeItem(item.product._id)}
+                  >
+                    <TrashIcon />
+                    Remove
+                  </Button>
                 </div>
+
+                <p className="font-bold text-[#0F2D28]">
+                  {item.price * item.count} EGP
+                </p>
               </div>
             </div>
           ))}
         </div>
 
-        <div className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-[#0F2D28]/10 lg:sticky lg:top-4">
-          <h2 className="font-semibold text-[#16231F]">Summary</h2>
-          <div className="mt-4 flex items-center justify-between gap-3 text-sm text-[#5B6B66]">
+        {/* Summary */}
+        <div className="h-fit min-w-0 rounded-2xl bg-white p-4 shadow-sm">
+          <h2 className="font-bold">Summary</h2>
+
+          <div className="mt-4 flex justify-between">
             <span>Items</span>
-            <span>{data.data.numOfCartItems}</span>
+            <span>{cart.numOfCartItems}</span>
           </div>
-          <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#0F2D28]/10 pt-3 font-bold text-[#0F2D28]">
+
+          <div className="mt-3 flex justify-between border-t pt-3 font-bold">
             <span>Total</span>
-            <span className="whitespace-nowrap">{cart.totalCartPrice} EGP</span>
+            <span>{cart.data.totalCartPrice} EGP</span>
           </div>
         </div>
       </div>

@@ -1,8 +1,12 @@
 // src/components/Navbar.jsx
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import axios from "axios";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Avatar, Button } from "@heroui/react";
 import { AuthContext } from "../Context/login";
+import { WishlistContext } from "../Context/wishlist";
+
+const WISHLIST_URL = "https://ecommerce.routemisr.com/api/v1/wishlist";
 
 const links = [
   { to: "/home", label: "Home" },
@@ -14,6 +18,7 @@ const links = [
 const privateLinks = [
   { to: "/wishlist", label: "Wishlist" },
   { to: "/cart", label: "Cart" },
+  { to: "/addresses", label: "Addresses" },
   { to: "/orders", label: "My orders" },
 ];
 
@@ -27,10 +32,27 @@ const linkClass = ({ isActive }) =>
 export default function Navbar() {
   const navigate = useNavigate();
   const { userName, token, setToken } = useContext(AuthContext);
+  const { wishlistCount, setWishlistCount } = useContext(WishlistContext);
   const [open, setOpen] = useState(false);
 
   const navLinks = token ? [...links, ...privateLinks] : links;
   const close = () => setOpen(false);
+
+  // Get Wishlist Count (أول ما الموقع يفتح)
+  function getWishlistCount() {
+    axios
+      .get(WISHLIST_URL, { headers: { token } })
+      .then((res) => setWishlistCount(res.data.count))
+      .catch((err) => console.log(err));
+  }
+
+  useEffect(() => {
+    if (token) {
+      getWishlistCount();
+    } else {
+      setWishlistCount(0);
+    }
+  }, [token]);
 
   function logout() {
     localStorage.removeItem("userToken");
@@ -38,6 +60,20 @@ export default function Navbar() {
     setToken(null);
     close();
     navigate("/login");
+  }
+
+  // اللابل + الرقم لو لينك الويشليست
+  function renderLabel(to, label) {
+    return (
+      <>
+        {label}
+        {to === "/wishlist" && wishlistCount > 0 && (
+          <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F2B134] px-1 text-xs font-bold text-[#0F2D28]">
+            {wishlistCount}
+          </span>
+        )}
+      </>
+    );
   }
 
   const authActions = token ? (
@@ -94,7 +130,7 @@ export default function Navbar() {
           {navLinks.map(({ to, label }) => (
             <li key={to}>
               <NavLink to={to} className={linkClass}>
-                {label}
+                {renderLabel(to, label)}
               </NavLink>
             </li>
           ))}
@@ -120,7 +156,7 @@ export default function Navbar() {
             {navLinks.map(({ to, label }) => (
               <li key={to}>
                 <NavLink to={to} onClick={close} className={linkClass}>
-                  {label}
+                  {renderLabel(to, label)}
                 </NavLink>
               </li>
             ))}

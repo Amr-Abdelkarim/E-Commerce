@@ -12,7 +12,11 @@ import ErrorPage from "./Components/ErrorPage";
 import Products from "./Components/Products";
 import ProductDetails from "./Components/ProductDetails";
 import Cart from "./Components/Cart";
+import Wishlist from "./Components/Wishlist";
+import Addresses from "./Components/Addresses";
+
 import { AuthContext } from "./Context/login";
+import WishlistContextProvider from "./Context/wishlist";
 
 function ProtectAuth({ children }) {
   const { token } = useContext(AuthContext);
@@ -31,7 +35,7 @@ const router = createBrowserRouter([
       { path: "login", element: <Login /> },
       { path: "signup", element: <Signup /> },
       { path: "forgot-password", element: <ForgotPassword /> },
-      { path: "verify-reset-code", element: <VerifyResetCode /> },
+      { path: "verify-code", element: <VerifyResetCode /> },
       { path: "reset-password", element: <ResetPassword /> },
     ],
   },
@@ -49,7 +53,8 @@ const router = createBrowserRouter([
         children: [
           { path: "home", element: <h1 className="text-2xl font-bold">Home</h1> },
           { path: "cart", element: <Cart /> },
-          { path: "wishlist", element: <h1>Wishlist</h1> },
+          { path: "wishlist", element: <Wishlist /> },
+          { path: "addresses", element: <Addresses /> },
           { path: "orders", element: <h1>My orders</h1> },
         ],
       },
